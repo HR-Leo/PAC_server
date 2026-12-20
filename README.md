@@ -4,7 +4,7 @@
 
 ## 首次使用
 
-1. 从源码运行时，先按下方的[构建说明](#从源码构建)生成 `PAC_Server.exe`。
+1. 从 [Releases](https://github.com/HR-Leo/PAC_server/releases) 下载 `PAC_Server-v版本号-windows-x64.zip` 并解压。若尚无发布版本，可按[构建说明](#从源码构建)生成 `PAC_Server.exe`。
 2. 在 EXE 所在目录复制 `proxy_domains.example.json`，将副本命名为 `proxy_domains.json`。已有配置时跳过这一步。
 3. 将 `proxy_port` 改成本机代理的监听端口，将 `domains` 中的示例替换为自己的域名。
 
@@ -64,3 +64,16 @@ go test ./...
 go vet ./...
 go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\PAC_Server.exe .
 ```
+
+## 自动发布
+
+推送到 `main` 时，[GitHub Actions](https://github.com/HR-Leo/PAC_server/actions/workflows/release.yml) 会在 Windows 上运行测试、`go vet`、编译和打包。构建产物 `windows-x64` 保留 7 天，普通提交不会创建 Release。
+
+要发布正式版，请在项目根目录确认 `main` 已提交并同步，再给目标提交打一个新的 `v主版本.次版本.修订号` 标签。以下命令以 `v1.0.0` 为例。
+
+```powershell
+git tag v1.0.0 main
+git push origin refs/tags/v1.0.0
+```
+
+每次发布换用新版本号。标签推送后，工作流会重新检查并构建对应提交，成功后自动创建 [Release](https://github.com/HR-Leo/PAC_server/releases)，附上 Windows x64 压缩包和 `SHA256SUMS.txt`。压缩包只附示例配置，升级时请保留本机的 `proxy_domains.json`。

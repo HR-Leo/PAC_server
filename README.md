@@ -2,15 +2,27 @@
 
 根据域名规则生成 PAC 脚本，让 Windows 将匹配的请求交给本机代理，其余请求直连。请另行启动支持 HTTP 的代理软件。
 
+## 项目亮点
+
+- **低内存占用设计**。使用 Go 标准库实现，常驻服务结构简单，没有运行时依赖。
+- **启动方便**。双击 `PAC_Server.exe` 即可启动服务，不需要安装 Go、Python 或 PowerShell。
+- **后台无窗口运行**。服务启动后不会弹出命令行窗口，重复双击程序可以打开管理窗口。
+- **按域名分流**。支持精确域名和 `*.example.com` 泛域名规则，未匹配域名自动直连。
+- **配置简单**。只需要编辑一个 `proxy_domains.json` 文件，配置错误时保留上一次有效规则。
+- **本机安全监听**。PAC 服务只监听 `127.0.0.1`，不会对局域网开放。
+- **轻量管理窗口**。可以复制 PAC 地址、编辑配置、刷新规则、重启服务或停止服务。
+- **适合便携使用**。程序不修改系统代理设置，也不写入开机启动项，文件放在可写目录即可运行。
+
 ## 首次使用
 
-1. 从 [Releases](https://github.com/HR-Leo/PAC_server/releases) 下载 `PAC_Server-v版本号-windows-x64.zip` 并解压。若尚无发布版本，可按[构建说明](#从源码构建)生成 `PAC_Server.exe`。
+1. 从 GitHub Releases 下载 Windows x64 压缩包并解压。也可以按[从源码构建](#从源码构建)生成 `PAC_Server.exe`。
 2. 在 EXE 所在目录复制 `proxy_domains.example.json`，将副本命名为 `proxy_domains.json`。已有配置时跳过这一步。
 3. 将 `proxy_port` 改成本机代理的监听端口，将 `domains` 中的示例替换为自己的域名。
+4. 双击 `PAC_Server.exe`。然后在 Windows 的「设置 → 网络和 Internet → 代理 → 使用设置脚本」中填入管理窗口显示的 PAC 地址。
 
 ## 启动和管理
 
-双击 `PAC_Server.exe` 即可在后台运行。再次双击同一个文件打开管理窗口，查看当前 PAC 地址、服务运行时间、代理端口连通性、精确规则和泛域名规则数量。只在打开窗口、刷新或重启时检查代理端口。端口能连接仅表示有程序在监听，不能保证代理能访问外网。
+双击 `PAC_Server.exe` 会在后台启动服务，不弹出命令行窗口。再次双击同一个程序会打开管理窗口，查看当前 PAC 地址、服务运行时间、代理端口连通性、精确规则和泛域名规则数量。
 
 | 操作 | 作用 |
 | --- | --- |
@@ -21,7 +33,7 @@
 | 停止服务 | 需要再次确认，默认选“否” |
 | 关闭窗口 | 退出临时管理进程，后台服务继续运行。右上角的 × 和 Esc 效果相同 |
 
-在 Windows 的「设置 → 网络和 Internet → 代理 → 使用设置脚本」中粘贴脚本地址并保存。当前为 `http://127.0.0.1:18799/translate.pac`。原来已经填了相同地址就无需修改。如果长期停用 PAC，请同时关闭 Windows 的“使用设置脚本”。程序不会更改系统代理或开机启动设置。
+程序不会自动修改 Windows 系统代理设置或开机启动设置。如果长期停用 PAC，请同时关闭 Windows 的“使用设置脚本”。
 
 ## 唯一配置文件
 
@@ -36,10 +48,10 @@
 }
 ```
 
-- `pac_url` 由程序生成，可直接复制双引号内的内容。启动或重启时如发现缺失或过期，程序会在端口绑定成功后更新这个字段。以后无需 `pac_address.json`。
-- `pac_port` 是本机 PAC 服务端口。修改后先保存，在管理窗口点“重启服务”，然后复制新地址更新 Windows 设置。重启前整份配置沿用旧值。
+- `pac_url` 由程序生成。启动或重启时如发现缺失或过期，程序会在端口绑定成功后更新这个字段。
+- `pac_port` 是本机 PAC 服务端口。修改后先保存，在管理窗口点“重启服务”，然后复制新地址更新 Windows 设置。
 - `proxy_port` 是本机代理软件提供的 HTTP 或支持 HTTP 的混合端口。两个端口必须是 1 到 65535 之间不同的整数。
-- `domains` 是走代理的规则，其他域名直连。填 `[]` 表示全部直连。代理端口和域名在下次请求 PAC 或点“刷新”时更新。浏览器可能缓存旧规则，必要时完全退出后重新打开。
+- `domains` 是走代理的规则，其他域名直连。填 `[]` 表示全部直连。代理端口和域名在下次请求 PAC 或点“刷新”时更新。
 
 | 规则 | 会匹配 | 不会匹配 |
 | --- | --- | --- |
@@ -50,9 +62,11 @@
 
 ## 排错与维护
 
-- 配置损坏、缺失或端口修改尚未生效时，服务保留上次有效规则。在管理窗口点“刷新”可查看原因。新端口被占用时重启会失败，原地址仍可使用。首次启动若有错误，修正后再次双击程序。
-- 运行仅需 `PAC_Server.exe` 和 `proxy_domains.json`。将它们放在同一可写目录即可。程序仅监听 `127.0.0.1`，无需安装 Go、Python 或 PowerShell。
-- 脚本调用时可用 `PAC_Server.exe --quiet` 静默启动，已运行时直接返回，出错时返回非零退出码。`PAC_Server.exe --stop` 请求停止当前目录的实例。
+- 配置损坏、缺失或端口修改尚未生效时，服务保留上次有效规则。
+- 新端口被占用时重启会失败，原地址仍可使用。
+- 程序只监听 `127.0.0.1`，不会接受来自其他设备的连接。
+- 可以使用 `PAC_Server.exe --quiet` 静默启动。已运行时直接返回，出错时返回非零退出码。
+- 可以使用 `PAC_Server.exe --stop` 请求停止当前目录的实例。
 
 ## 从源码构建
 
@@ -65,15 +79,107 @@ go vet ./...
 go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\PAC_Server.exe .
 ```
 
-## 自动发布
+## 手动发布
 
-推送到 `main` 时，[GitHub Actions](https://github.com/HR-Leo/PAC_server/actions/workflows/release.yml) 会在 Windows 上运行测试、`go vet`、编译和打包。构建产物 `windows-x64` 保留 7 天，普通提交不会创建 Release。
-
-要发布正式版，请在项目根目录确认 `main` 已提交并同步，再给目标提交打一个新的 `v主版本.次版本.修订号` 标签。以下命令以 `v1.0.0` 为例。
+项目不包含自动发布工作流。完成测试和构建后，可以手动创建版本标签并在 GitHub 页面创建 Release。
 
 ```powershell
 git tag v1.0.0 main
 git push origin refs/tags/v1.0.0
 ```
 
-每次发布换用新版本号。标签推送后，工作流会重新检查并构建对应提交，成功后自动创建 [Release](https://github.com/HR-Leo/PAC_server/releases)，附上 Windows x64 压缩包和 `SHA256SUMS.txt`。压缩包只附示例配置，升级时请保留本机的 `proxy_domains.json`。
+发布压缩包时请包含 `PAC_Server.exe`、`proxy_domains.example.json`、`README.md` 和 `LICENSE`。不要上传自己的 `proxy_domains.json`，升级时也请保留本机已有的配置文件。
+
+---
+
+# Local PAC Service · Windows x64
+
+This project generates a PAC script from domain rules. Windows sends matching requests to a local proxy and connects directly for all other domains. A separate HTTP-capable proxy application is required.
+
+## Highlights
+
+- **Designed for low memory usage**. It uses the Go standard library with a small resident service and no runtime dependencies.
+- **Convenient startup**. Double-click `PAC_Server.exe` to start the service without installing Go, Python, or PowerShell.
+- **Windowless background operation**. The service starts without opening a command prompt. Double-click the executable again to open the management window.
+- **Domain-based routing**. Supports exact domain rules and wildcard rules such as `*.example.com`. Unmatched domains use a direct connection.
+- **Simple configuration**. Edit one `proxy_domains.json` file. If the configuration becomes invalid, the service keeps using the last valid rules.
+- **Local-only listener**. The PAC service listens on `127.0.0.1` and does not expose a service to the local network.
+- **Lightweight management window**. Copy the PAC address, edit the configuration, refresh rules, restart the service, or stop the service.
+- **Portable operation**. The program does not change Windows proxy settings or configure startup items. Put the files in any writable directory and run them.
+
+## Getting started
+
+1. Download the Windows x64 archive from GitHub Releases and extract it. You can also build `PAC_Server.exe` using [Build from source](#build-from-source).
+2. Copy `proxy_domains.example.json` next to the executable and rename the copy to `proxy_domains.json`. Skip this step if the configuration already exists.
+3. Set `proxy_port` to the listening port of your local proxy and replace the example entries in `domains`.
+4. Double-click `PAC_Server.exe`. Then enter the PAC address shown by the management window in Windows **Settings → Network & Internet → Proxy → Use setup script**.
+
+## Startup and management
+
+Double-click `PAC_Server.exe` to start the service in the background without opening a command prompt. Double-click the same executable again to open the management window. The window shows the PAC address, service uptime, proxy port connectivity, exact-match rule count, and wildcard rule count.
+
+| Action | Description |
+| --- | --- |
+| Copy address | Copies the active PAC address for use in Windows settings |
+| Open configuration | Opens `proxy_domains.json` in Notepad |
+| Refresh | Reloads the configuration and shows active rule and port information |
+| Restart service | Reloads the configuration and resets the uptime. The current listener is reused when the port is unchanged |
+| Stop service | Asks for confirmation before stopping the service |
+| Close window | Closes the temporary management process while the background service keeps running |
+
+The program does not change Windows proxy settings or startup items. If you stop using PAC, also disable **Use setup script** in Windows.
+
+## Configuration file
+
+Edit only `proxy_domains.json` and save it as UTF-8. Git ignores this local configuration file.
+
+```json
+{
+  "pac_url": "http://127.0.0.1:18799/translate.pac",
+  "pac_port": 18799,
+  "proxy_port": 7899,
+  "domains": ["example.com", "*.example.com", "api.example.org"]
+}
+```
+
+- `pac_url` is generated by the program. If it is missing or outdated, startup or restart updates it after the PAC port is bound successfully.
+- `pac_port` is the local PAC service port. Save the file, click **Restart service**, and copy the new address into Windows settings after changing it.
+- `proxy_port` is the HTTP or HTTP-capable mixed port provided by the local proxy application. The two ports must be different integers from 1 through 65535.
+- `domains` contains the rules that use the proxy. All other domains connect directly. Use `[]` for direct connections to all domains.
+
+| Rule | Matches | Does not match |
+| --- | --- | --- |
+| `example.com` | `example.com` | `www.example.com` |
+| `*.example.com` | `www.example.com`, `a.b.example.com` | `example.com`, `badexample.com`, `example.com.org` |
+
+To proxy both a root domain and all of its subdomains, add both rules. Matching ignores case and a trailing dot. Duplicate rules are removed automatically. Omit protocols, paths, and ports. A wildcard is allowed only as the leading `*.` prefix and must contain at least two domain labels after the prefix. A standalone `*` and `*.com` are invalid.
+
+## Troubleshooting and maintenance
+
+- If the configuration is missing, invalid, or has an unapplied port change, the service keeps the last valid rules.
+- If the new port is already in use, restart fails and the previous PAC address remains available.
+- The program listens only on `127.0.0.1` and does not accept connections from other devices.
+- Use `PAC_Server.exe --quiet` for silent startup. It returns immediately when the service is already running and returns a non-zero exit code on failure.
+- Use `PAC_Server.exe --stop` to request a stop for the instance in the current directory.
+
+## Build from source
+
+Install Go 1.22 or later on Windows x64. The project uses only the standard library. Stop an existing service before replacing its executable. From PowerShell in the project root, run:
+
+```powershell
+Set-Location .\src
+go test ./...
+go vet ./...
+go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\PAC_Server.exe .
+```
+
+## Manual releases
+
+The project does not include an automatic release workflow. After testing and building, create a version tag and create a Release from the GitHub web interface.
+
+```powershell
+git tag v1.0.0 main
+git push origin refs/tags/v1.0.0
+```
+
+Include `PAC_Server.exe`, `proxy_domains.example.json`, `README.md`, and `LICENSE` in a release archive. Do not upload your personal `proxy_domains.json`. Keep the existing local configuration when upgrading.

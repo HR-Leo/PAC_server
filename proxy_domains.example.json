@@ -1,0 +1,6 @@
+{
+  "pac_url": "http://127.0.0.1:18799/translate.pac",
+  "pac_port": 18799,
+  "proxy_port": 7899,
+  "domains": ["example.com", "*.example.com", "api.example.org"]
+}

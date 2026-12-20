@@ -1,0 +1,6 @@
+proxy_domains.json
+pac_address.json
+.pac-*.tmp
+*.exe
+*.zip
+/legacy_python/

@@ -1,0 +1,79 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Test
+        working-directory: src
+        run: go test -count=1 ./...
+      - name: Vet
+        working-directory: src
+        run: go vet ./...
+      - name: Build Windows executable
+        working-directory: src
+        run: go build -trimpath -ldflags "-s -w -H=windowsgui" -o ../PAC_Server.exe .
+
+      - name: Package and verify
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $env:GITHUB_SHA.Substring(0, 7) }
+          $zip = "PAC_Server-$version-windows-x64.zip"
+          $files = @('PAC_Server.exe', 'proxy_domains.example.json', 'README.md', 'LICENSE')
+          Compress-Archive -LiteralPath $files -DestinationPath $zip
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
+          try {
+            if (Compare-Object $files $archive.Entries.FullName) { throw 'Unexpected archive contents' }
+          } finally {
+            $archive.Dispose()
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Encoding ascii SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            PAC_Server-*-windows-x64.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref_type == 'tag' && github.event.created
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Verify checksum and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "PAC Server $GITHUB_REF_NAME" \
+            --notes "Windows x64 用户请下载 ZIP，解压后按照 README.md 配置。升级时请保留原有的 proxy_domains.json。" \
+            "PAC_Server-$GITHUB_REF_NAME-windows-x64.zip" SHA256SUMS.txt

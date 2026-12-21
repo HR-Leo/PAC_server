@@ -15,7 +15,7 @@
 
 ## 首次使用
 
-1. 从 GitHub Releases 下载 Windows x64 压缩包并解压。也可以按[从源码构建](#从源码构建)生成 `PAC_Server.exe`。
+1. 从 [Releases](https://github.com/HR-Leo/PAC_server/releases) 下载 Windows x64 压缩包并解压。若尚未发布，请按[从源码构建](#从源码构建)生成 `PAC_Server.exe`。
 2. 在 EXE 所在目录复制 `proxy_domains.example.json`，将副本命名为 `proxy_domains.json`。已有配置时跳过这一步。
 3. 将 `proxy_port` 改成本机代理的监听端口，将 `domains` 中的示例替换为自己的域名。
 4. 双击 `PAC_Server.exe`。然后在 Windows 的「设置 → 网络和 Internet → 代理 → 使用设置脚本」中填入管理窗口显示的 PAC 地址。
@@ -79,16 +79,18 @@ go vet ./...
 go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\PAC_Server.exe .
 ```
 
-## 手动发布
+## 按版本标签自动发布
 
-项目不包含自动发布工作流。完成测试和构建后，可以手动创建版本标签并在 GitHub 页面创建 Release。
+推送到 `main` 时，[GitHub Actions](https://github.com/HR-Leo/PAC_server/actions/workflows/release.yml) 会在 Windows 上运行测试和 `go vet`，再编译、打包。构建产物保留 7 天，普通提交不会创建 Release。
+
+发布时，先确认本地 `main` 已同步到准备发布的提交，再推送一个新的 `v主版本.次版本.修订号` 标签。以下命令以 `v1.0.0` 为例。
 
 ```powershell
 git tag v1.0.0 main
 git push origin refs/tags/v1.0.0
 ```
 
-发布压缩包时请包含 `PAC_Server.exe`、`proxy_domains.example.json`、`README.md` 和 `LICENSE`。不要上传自己的 `proxy_domains.json`，升级时也请保留本机已有的配置文件。
+工作流会重新测试并构建标签对应的提交。校验通过后，GitHub 自动创建 Release，附上 Windows x64 ZIP 和 `SHA256SUMS.txt`。ZIP 包含 `PAC_Server.exe`、`proxy_domains.example.json`、`README.md` 和 `LICENSE`。升级时请保留本机的 `proxy_domains.json`。
 
 ---
 
@@ -109,7 +111,7 @@ This project generates a PAC script from domain rules. Windows sends matching re
 
 ## Getting started
 
-1. Download the Windows x64 archive from GitHub Releases and extract it. You can also build `PAC_Server.exe` using [Build from source](#build-from-source).
+1. Download and extract the Windows x64 archive from [Releases](https://github.com/HR-Leo/PAC_server/releases). If no release is available yet, [build `PAC_Server.exe` from source](#build-from-source).
 2. Copy `proxy_domains.example.json` next to the executable and rename the copy to `proxy_domains.json`. Skip this step if the configuration already exists.
 3. Set `proxy_port` to the listening port of your local proxy and replace the example entries in `domains`.
 4. Double-click `PAC_Server.exe`. Then enter the PAC address shown by the management window in Windows **Settings → Network & Internet → Proxy → Use setup script**.
@@ -173,13 +175,15 @@ go vet ./...
 go build -trimpath -ldflags "-s -w -H=windowsgui" -o ..\PAC_Server.exe .
 ```
 
-## Manual releases
+## Automatic releases with version tags
 
-The project does not include an automatic release workflow. After testing and building, create a version tag and create a Release from the GitHub web interface.
+On each push to `main`, [GitHub Actions](https://github.com/HR-Leo/PAC_server/actions/workflows/release.yml) runs tests and `go vet` on Windows, then builds and packages the executable. The build artifacts are available for 7 days. Branch pushes do not create releases.
+
+To publish a release, make sure your local `main` points to the commit you want to ship. Create and push a new `vMAJOR.MINOR.PATCH` tag, such as `v1.0.0`.
 
 ```powershell
 git tag v1.0.0 main
 git push origin refs/tags/v1.0.0
 ```
 
-Include `PAC_Server.exe`, `proxy_domains.example.json`, `README.md`, and `LICENSE` in a release archive. Do not upload your personal `proxy_domains.json`. Keep the existing local configuration when upgrading.
+The workflow tests and builds the tagged commit again. Once verification passes, it publishes a GitHub Release with the Windows x64 ZIP and `SHA256SUMS.txt`. The ZIP contains `PAC_Server.exe`, `proxy_domains.example.json`, `README.md`, and `LICENSE`. Keep your existing `proxy_domains.json` when upgrading.
